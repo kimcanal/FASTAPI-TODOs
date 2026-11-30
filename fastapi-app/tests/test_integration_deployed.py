@@ -17,8 +17,8 @@ import pytest
 pytestmark = pytest.mark.integration
 
 BASE_URL = os.environ.get("API_BASE_URL", "http://163.239.77.76:8022")
-TEST_USERNAME = f"it_{int(time.time())}"
-TEST_PASSWORD = "integration1"
+TEST_USERNAME = str(int(time.time()))   # 학번(숫자만) 패턴에 맞춘 임시 아이디
+DEFAULT_PASSWORD = "0000"               # main.py의 DEFAULT_PASSWORD — 회원가입은 비밀번호를 받지 않고 이 값으로 고정된다
 
 
 @pytest.fixture(scope="module")
@@ -30,10 +30,7 @@ def anon_client():
 @pytest.fixture(scope="module")
 def auth_client():
     with httpx2.Client(base_url=BASE_URL, timeout=10) as client:
-        response = client.post(
-            "/auth/register",
-            json={"username": TEST_USERNAME, "password": TEST_PASSWORD},
-        )
+        response = client.post("/auth/register", json={"username": TEST_USERNAME})
         assert response.status_code == 201, response.text
         yield client
 
@@ -58,12 +55,13 @@ def test_todos_require_login(anon_client):
 def test_register_then_me_reflects_new_user(auth_client):
     response = auth_client.get("/auth/me")
     assert response.status_code == 200
-    assert response.json() == {"username": TEST_USERNAME}
+    assert response.json()["username"] == TEST_USERNAME
 
 
 def test_todo_crud_roundtrip_against_live_deployment(auth_client):
     created = auth_client.post("/todos", json={"title": "통합테스트 할 일"}).json()
-    assert auth_client.get("/todos").json() == [created]
+    # /todos는 친구 반응 집계(reaction_counts)가 더 붙어서 내려온다 — POST 응답(TodoItem)에는 없음
+    assert auth_client.get("/todos").json() == [{**created, "reaction_counts": {}}]
 
     updated = auth_client.put(
         f"/todos/{created['id']}",
@@ -71,7 +69,7 @@ def test_todo_crud_roundtrip_against_live_deployment(auth_client):
     ).json()
     assert updated["completed"] is True
 
-    assert auth_client.get("/todos", params={"completed": "true"}).json() == [updated]
+    assert auth_client.get("/todos", params={"completed": "true"}).json() == [{**updated, "reaction_counts": {}}]
 
     assert auth_client.delete(f"/todos/{created['id']}").status_code == 204
     assert auth_client.get("/todos").json() == []
@@ -80,3 +78,11 @@ def test_todo_crud_roundtrip_against_live_deployment(auth_client):
 def test_logout_then_me_is_rejected(auth_client):
     assert auth_client.post("/auth/logout").status_code == 200
     assert auth_client.get("/auth/me").status_code == 401
+
+
+def test_login_with_default_password_after_logout(auth_client):
+    response = auth_client.post(
+        "/auth/login", json={"username": TEST_USERNAME, "password": DEFAULT_PASSWORD}
+    )
+    assert response.status_code == 200
+    assert auth_client.get("/auth/me").status_code == 200

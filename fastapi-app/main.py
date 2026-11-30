@@ -122,6 +122,17 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS completion_history (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                day TEXT NOT NULL,
+                completed_count INTEGER NOT NULL,
+                total_count INTEGER NOT NULL,
+                PRIMARY KEY (user_id, day)
+            )
+            """
+        )
 
 
 init_db()
@@ -301,8 +312,24 @@ def _reaction_counts_by_todo(conn: sqlite3.Connection, todo_ids: list[int]) -> d
 
 def _recompute_streak(conn: sqlite3.Connection, user_id: int) -> int:
     # 오늘 할 일을 전부 끝냈으면 스트릭 +1 (단, 하루 한 번만), 하루 이상 비면 스트릭은 끊긴다
-    todos = conn.execute("SELECT completed FROM todos WHERE user_id = ?", (user_id,)).fetchall()
-    all_done_today = len(todos) > 0 and all(row["completed"] for row in todos)
+    # 휴지통으로 보낸(소프트 삭제) 할 일은 더 이상 존재하지 않는 것으로 취급 — 포함시키면 완료 대신
+    # 삭제한 할 일 때문에 스트릭이 영영 0에 고정되는 결함이 있었다
+    todos = conn.execute(
+        "SELECT completed FROM todos WHERE user_id = ? AND deleted_at IS NULL", (user_id,)
+    ).fetchall()
+    total_count = len(todos)
+    completed_count = sum(1 for row in todos if row["completed"])
+    all_done_today = total_count > 0 and completed_count == total_count
+
+    today_str = date.today().isoformat()
+    conn.execute(
+        """
+        INSERT INTO completion_history (user_id, day, completed_count, total_count) VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, day) DO UPDATE SET
+            completed_count = excluded.completed_count, total_count = excluded.total_count
+        """,
+        (user_id, today_str, completed_count, total_count),
+    )
 
     stats = conn.execute(
         "SELECT last_completed_date, streak FROM user_stats WHERE user_id = ?", (user_id,)
@@ -328,6 +355,29 @@ def _recompute_streak(conn: sqlite3.Connection, user_id: int) -> int:
         (user_id, last_date.isoformat() if last_date else None, streak),
     )
     return streak
+
+
+HISTORY_DAYS = 14   # 완료율 그래프에 보여줄 최근 일수
+
+
+def _completion_history(conn: sqlite3.Connection, user_id: int, days: int = HISTORY_DAYS) -> list[dict]:
+    rows = conn.execute(
+        "SELECT day, completed_count, total_count FROM completion_history WHERE user_id = ?", (user_id,)
+    ).fetchall()
+    by_day = {row["day"]: (row["completed_count"], row["total_count"]) for row in rows}
+    today = date.today()
+    history = []
+    for offset in range(days - 1, -1, -1):
+        day = (today - timedelta(days=offset)).isoformat()
+        completed_count, total_count = by_day.get(day, (0, 0))
+        history.append({
+            "date": day,
+            "completed_count": completed_count,
+            "total_count": total_count,
+            # 그 날 할 일이 하나도 없었으면(앱을 안 쓴 날) 비율 대신 null — 프런트에서 "데이터 없음"으로 구분
+            "rate": (completed_count / total_count) if total_count else None,
+        })
+    return history
 
 
 @app.post("/auth/register", status_code=201)     # 회원가입 — 초기 비밀번호 0000, 성공 시 바로 로그인 처리
@@ -489,11 +539,12 @@ async def import_todos(file: UploadFile = File(...), user: sqlite3.Row = Depends
     return {"added": added, "skipped": skipped}
 
 
-@app.get("/stats")                               # 연속 완료 스트릭 조회 (본인 것만)
+@app.get("/stats")                               # 연속 완료 스트릭 + 최근 완료율 추이 조회 (본인 것만)
 def get_stats(user: sqlite3.Row = Depends(get_current_user)) -> dict:
     with get_db() as conn:
         streak = _recompute_streak(conn, user["id"])
-    return {"streak": streak}
+        history = _completion_history(conn, user["id"])
+    return {"streak": streak, "history": history}
 
 
 @app.get("/friends")                             # 친구 목록 조회

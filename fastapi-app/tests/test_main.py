@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -437,6 +439,47 @@ def test_stats_streak_increments_once_per_day_when_all_done(client):
     assert client.get("/stats").json()["streak"] == 1
     # 같은 날 다시 조회해도 중복으로 올라가지 않는다
     assert client.get("/stats").json()["streak"] == 1
+
+
+def test_stats_streak_ignores_trashed_todos(client):
+    register(client)
+    done = client.post("/todos", json={"title": "완료할 일"}).json()
+    unfinished = client.post("/todos", json={"title": "안 할 일"}).json()
+
+    client.put(f"/todos/{done['id']}", json={"title": "완료할 일", "completed": True})
+    # 미완료 항목을 완료 대신 삭제(휴지통행)해도, 남은 할 일이 모두 완료라면 스트릭이 올라가야 한다
+    client.delete(f"/todos/{unfinished['id']}")
+
+    assert client.get("/stats").json()["streak"] == 1
+
+
+def test_stats_history_has_14_entries_ending_today_with_todays_rate(client):
+    register(client)
+    created = client.post("/todos", json={"title": "할 일"}).json()
+    client.post("/todos", json={"title": "안 끝낸 일"})
+    client.put(f"/todos/{created['id']}", json={"title": "할 일", "completed": True})
+
+    history = client.get("/stats").json()["history"]
+    assert len(history) == 14
+    assert history[-1]["date"] == date.today().isoformat()
+    assert history[-1] == {
+        "date": date.today().isoformat(), "completed_count": 1, "total_count": 2, "rate": 0.5,
+    }
+    # 할 일을 만든 적 없는 과거 날짜는 데이터 없음(rate=null)으로 구분된다
+    assert history[0]["rate"] is None
+
+
+def test_stats_history_excludes_trashed_todos_from_todays_counts(client):
+    register(client)
+    done = client.post("/todos", json={"title": "완료할 일"}).json()
+    trashed = client.post("/todos", json={"title": "삭제할 일"}).json()
+    client.put(f"/todos/{done['id']}", json={"title": "완료할 일", "completed": True})
+    client.delete(f"/todos/{trashed['id']}")
+
+    today = client.get("/stats").json()["history"][-1]
+    assert today == {
+        "date": date.today().isoformat(), "completed_count": 1, "total_count": 1, "rate": 1.0,
+    }
 
 
 def test_add_friend_by_username_links_both_directions(client):

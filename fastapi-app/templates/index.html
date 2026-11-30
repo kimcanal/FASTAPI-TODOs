@@ -98,6 +98,31 @@
             font-size: .875rem;
             font-weight: 600;
         }
+        /* 경고 배너 대신, 책상에 붙여둔 메모 한 장 — 살짝 비뚤어진 각도와 압정 자국으로
+           "알림"이 아니라 "직접 적어 붙여둔 메모"처럼 보이게 한다 */
+        #deadline-banner {
+            position: relative;
+            background: var(--surface);
+            color: var(--ink);
+            border: 1px solid var(--rule);
+            border-radius: 1px;
+            padding: .65rem .9rem .65rem 1.6rem;
+            margin: .25rem 0 1.25rem;
+            font-size: .85rem;
+            transform: rotate(-1deg);
+            box-shadow: 2px 3px 0 rgb(30 38 32 / .08);
+        }
+        #deadline-banner::before {
+            content: "";
+            position: absolute;
+            left: .6rem;
+            top: .8rem;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 0 3px rgb(140 50 41 / .15);
+        }
         .badge {
             font-size: .75rem;
             padding: .15rem .5rem;
@@ -288,6 +313,43 @@
         #trash-header p { margin: 0; font-size: .8rem; color: var(--muted); flex: 1 1 14rem; }
         #trash-empty { color: var(--muted); font-size: .9rem; padding: .5rem .25rem; }
         #trash-list li span.trash-meta { flex: none; font-size: .78rem; color: var(--muted); }
+        #stats-card { margin-top: 1rem; }
+        #stats-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        #stats-header h2 { font-family: "Gowun Batang", serif; font-size: 1.05rem; margin: 0; }
+        /* 완료율을 막대그래프 대신 날짜 도장(스탬프) 한 줄로 — 꾹꾹 눌러찍은 잉크 농도가
+           그날 완료율을, 점선 테두리만 있는 빈 동그라미가 "그날은 할 일이 없었음"을 나타낸다 */
+        #completion-chart {
+            display: flex;
+            align-items: center;
+            gap: clamp(.15rem, 1vw, .4rem);
+            padding: .25rem 0 .6rem;
+        }
+        .chart-stamp-wrap { flex: 1 1 0; display: flex; justify-content: center; }
+        .chart-stamp {
+            width: 1.15rem;
+            height: 1.15rem;
+            border-radius: 50%;
+            border: 1.5px solid var(--done);
+            transition: width .15s, height .15s;
+        }
+        .chart-stamp.no-data {
+            width: .4rem;
+            height: .4rem;
+            border: 1.5px dotted var(--rule);
+        }
+        .chart-stamp.today { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+        #completion-chart-caption {
+            display: flex;
+            justify-content: space-between;
+            margin-top: .4rem;
+            font-size: .75rem;
+            color: var(--muted);
+        }
         #csv-tools {
             display: flex;
             gap: .5rem;
@@ -441,6 +503,7 @@
         <button type="button" id="calendar-toggle-btn">캘린더</button>
         <button type="button" id="friends-toggle-btn">친구</button>
         <button type="button" id="trash-toggle-btn">휴지통</button>
+        <button type="button" id="stats-toggle-btn">통계</button>
         <button type="button" id="account-toggle-btn">계정</button>
         <button type="button" id="logout-btn">로그아웃</button>
     </div>
@@ -458,6 +521,7 @@
         </form>
         <p id="error" role="alert" hidden></p>
         <p id="celebrate" hidden>오늘 할 일을 모두 완료했습니다.</p>
+        <p id="deadline-banner" role="alert" hidden></p>
         <div id="filters">
             <button data-filter="all" class="active">전체</button>
             <button data-filter="active">진행중</button>
@@ -520,6 +584,14 @@
             <ul id="friend-todo-list"></ul>
         </div>
     </div>
+    <div class="card" id="stats-card" hidden>
+        <div id="stats-header">
+            <h2>최근 14일 완료율</h2>
+            <button type="button" id="stats-close-btn">닫기</button>
+        </div>
+        <div id="completion-chart"></div>
+        <p id="completion-chart-caption"></p>
+    </div>
     <div class="card" id="account-card" hidden>
         <h2>비밀번호 변경</h2>
         <p id="password-error" class="field-error" role="alert" hidden></p>
@@ -540,12 +612,22 @@
         const $ = (id) => document.getElementById(id);
         const listEl = $("todo-list"), errorEl = $("error"), countEl = $("count");
         const celebrateEl = $("celebrate");
+        const deadlineBannerEl = $("deadline-banner");
         let allTodos = [];
         let filter = "all";
         let search = "";
         let editingId = null;
 
         const PRIORITY_LABEL = { high: "중요", normal: "보통" };
+
+        function deadlineNoteText(overdueCount, dueTodayCount) {
+          if (overdueCount > 0 && dueTodayCount > 0) {
+            return `마감 지난 일이 ${overdueCount}개, 오늘 마감인 일이 ${dueTodayCount}개 있어요.`;
+          }
+          if (overdueCount > 0) return `마감 지난 일이 ${overdueCount}개 있어요.`;
+          if (dueTodayCount > 0) return `오늘 마감인 일이 ${dueTodayCount}개 있어요.`;
+          return "";
+        }
 
         function formatDueDate(dueDate, completed) {
           if (!dueDate) return null;
@@ -713,6 +795,13 @@
           countEl.textContent = `오늘 남은 일들은 ${allTodos.filter((t) => !t.completed).length}개입니다.`;
           celebrateEl.hidden = !(allTodos.length > 0 && allTodos.every((t) => t.completed));
 
+          const today = new Date().toISOString().slice(0, 10);
+          const active = allTodos.filter((t) => !t.completed && t.due_date);
+          const overdueCount = active.filter((t) => t.due_date < today).length;
+          const dueTodayCount = active.filter((t) => t.due_date === today).length;
+          deadlineBannerEl.textContent = deadlineNoteText(overdueCount, dueTodayCount);
+          deadlineBannerEl.hidden = overdueCount === 0 && dueTodayCount === 0;
+
           const groups = [
             { label: "중요", todos: todos.filter((t) => t.priority === "high").sort(byDueDateAsc) },
             { label: "보통", todos: todos.filter((t) => t.priority === "normal").sort(byDueDateAsc) },
@@ -831,6 +920,9 @@
         $("trash-toggle-btn").onclick = () => { $("trash-card").hidden = false; loadTrash(); };
         $("trash-close-btn").onclick = () => { $("trash-card").hidden = true; };
 
+        $("stats-toggle-btn").onclick = () => { $("stats-card").hidden = false; renderCompletionChart(); };
+        $("stats-close-btn").onclick = () => { $("stats-card").hidden = true; };
+
         $("export-btn").onclick = () => { window.location.href = "/todos/export"; };
 
         $("import-input").onchange = (event) => {
@@ -872,12 +964,51 @@
           });
         };
 
+        let lastStatsHistory = [];
+
         async function loadStats() {
           try {
             const info = await api("/stats");
             $("streak-info").textContent = info.streak > 0 ? `${info.streak}일 연속 완료` : "";
+            lastStatsHistory = info.history;
+            if (!$("stats-card").hidden) renderCompletionChart();
           } catch {
             $("streak-info").textContent = "";
+          }
+        }
+
+        const DONE_RGB = "63, 107, 74";   // var(--done)를 rgba()로도 써야 해서 숫자로도 들고 있는다
+
+        function monthDay(iso) {
+          const [, m, d] = iso.split("-");
+          return `${Number(m)}월 ${Number(d)}일`;
+        }
+
+        // 완료율을 막대그래프 대신 도장 한 줄로 — 진하게 찍을수록(불투명도) + 크게 찍을수록(크기)
+        // 그날 완료율이 높았다는 뜻. 그 날 할 일 자체가 없었던 날은 점선 테두리의 빈 동그라미로 구분한다
+        function renderCompletionChart() {
+          const today = new Date().toISOString().slice(0, 10);
+          $("completion-chart").replaceChildren(...lastStatsHistory.map((day) => {
+            const hasData = day.total_count > 0;
+            const stamp = Object.assign(document.createElement("div"), {
+              className: `chart-stamp${hasData ? "" : " no-data"}${day.date === today ? " today" : ""}`,
+              title: hasData
+                ? `${monthDay(day.date)}: ${day.total_count}개 중 ${day.completed_count}개 완료`
+                : `${monthDay(day.date)}: 할 일 없음`,
+            });
+            if (hasData) {
+              const size = 0.5 + day.rate * 0.75;   // 0.5rem(0%) ~ 1.25rem(100%)
+              stamp.style.width = stamp.style.height = `${size}rem`;
+              stamp.style.background = `rgba(${DONE_RGB}, ${0.15 + day.rate * 0.85})`;
+            }
+            const wrap = document.createElement("div");
+            wrap.className = "chart-stamp-wrap";
+            wrap.append(stamp);
+            return wrap;
+          }));
+          if (lastStatsHistory.length > 0) {
+            $("completion-chart-caption").textContent =
+              `${monthDay(lastStatsHistory[0].date)} ~ ${monthDay(lastStatsHistory[lastStatsHistory.length - 1].date)}`;
           }
         }
 
