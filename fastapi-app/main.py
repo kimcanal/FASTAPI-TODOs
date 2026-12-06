@@ -36,6 +36,18 @@ PBKDF2_ITERATIONS = 200_000
 TRASH_RETENTION_DAYS = 7                         # 휴지통 보관 기간 — 이 기간이 지나면 완전히 삭제
 REACTION_EMOJI = ("👍", "❤️", "🔥", "😂", "😮", "👏")
 
+# 온보딩용 BOT 친구 — 가입하면 자동으로 친구가 되어, 친구 목록·반응·친구 할 일 보기를 빈 화면이 아니라
+# 바로 써볼 수 있게 한다. 아이디가 숫자가 아니라서 회원가입·로그인·학번 검색 어디로도 들어올 수 없다.
+BOT_ENABLED = os.environ.get("TODO_BOT", "1") != "0"   # TODO_BOT=0 이면 BOT 기능 전체를 끈다
+BOT_USERNAME = "BOT"
+BOT_CHEER_EMOJI = "👏"                           # 내가 할 일을 끝내면 BOT이 남기는 반응
+BOT_TODOS = (
+    {"title": "물 2L 마시기", "description": "", "priority": "normal", "completed": 1},
+    {"title": "커밋 1개 하기", "description": "작은 것도 OK", "priority": "high", "completed": 0},
+    {"title": "10분 산책", "description": "", "priority": "normal", "completed": 1},
+    {"title": "친구 할 일에 반응 남기기", "description": "👍 ❤️ 🔥 😂 😮 👏", "priority": "normal", "completed": 0},
+)
+
 
 @contextlib.contextmanager
 def get_db():
@@ -133,6 +145,56 @@ def init_db() -> None:
             )
             """
         )
+        # BOT과 한 번이라도 연결된 사용자 — 서버를 다시 켤 때마다 BOT을 지운 사람에게 다시 붙이지 않게 기록해 둔다
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bot_links (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        if not BOT_ENABLED:
+            return
+        bot_id = _ensure_bot(conn)
+        # 이 기능 이전에 가입한 사용자도 BOT과 한 번 연결해 준다
+        for row in conn.execute(
+            "SELECT id FROM users WHERE id != ? AND id NOT IN (SELECT user_id FROM bot_links)", (bot_id,)
+        ).fetchall():
+            _link_bot(conn, row["id"], bot_id)
+
+
+def _ensure_bot(conn: sqlite3.Connection) -> int:
+    bot = conn.execute("SELECT id FROM users WHERE username = ?", (BOT_USERNAME,)).fetchone()
+    if bot is not None:
+        return bot["id"]
+    # 해시 자리에 실제 해시가 아닌 값을 넣어 어떤 비밀번호로도 일치하지 않게 한다 (로그인 불가 계정)
+    # 워커 여러 개가 동시에 기동해도 BOT이 하나만 생기게 OR IGNORE — 진 쪽은 이긴 쪽이 만든 BOT을 쓴다
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO users (username, password_hash, password_salt) VALUES (?, '!', '00')", (BOT_USERNAME,)
+    )
+    if cur.rowcount == 0:
+        return conn.execute("SELECT id FROM users WHERE username = ?", (BOT_USERNAME,)).fetchone()["id"]
+    bot_id = cur.lastrowid
+    for todo in BOT_TODOS:
+        conn.execute(
+            "INSERT INTO todos (user_id, title, description, completed, priority) VALUES (?, ?, ?, ?, ?)",
+            (bot_id, todo["title"], todo["description"], todo["completed"], todo["priority"]),
+        )
+    return bot_id
+
+
+def _bot_id(conn: sqlite3.Connection) -> int | None:
+    if not BOT_ENABLED:
+        return None
+    row = conn.execute("SELECT id FROM users WHERE username = ?", (BOT_USERNAME,)).fetchone()
+    return row["id"] if row else None
+
+
+def _link_bot(conn: sqlite3.Connection, user_id: int, bot_id: int) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    conn.execute("INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, ?)", (user_id, bot_id, now))
+    conn.execute("INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, ?)", (bot_id, user_id, now))
+    conn.execute("INSERT OR IGNORE INTO bot_links (user_id) VALUES (?)", (user_id,))
 
 
 init_db()
@@ -392,6 +454,9 @@ def register(payload: RegisterIn, request: Request) -> dict:
         except sqlite3.IntegrityError:
             raise HTTPException(409, "이미 등록된 학번입니다")
         user_id = cur.lastrowid
+        bot_id = _bot_id(conn)
+        if bot_id is not None:
+            _link_bot(conn, user_id, bot_id)
     request.session["user_id"] = user_id
     return {"username": payload.username}
 
@@ -666,6 +731,9 @@ def create_todo(payload: TodoIn, user: sqlite3.Row = Depends(get_current_user)) 
 @app.put("/todos/{todo_id}")                     # 수정 — 본인 소유가 아니면 404
 def update_todo(todo_id: int, payload: TodoIn, user: sqlite3.Row = Depends(get_current_user)) -> TodoItem:
     with get_db() as conn:
+        before = conn.execute(
+            "SELECT completed FROM todos WHERE id = ? AND user_id = ? AND deleted_at IS NULL", (todo_id, user["id"])
+        ).fetchone()
         cur = conn.execute(
             "UPDATE todos SET title = ?, description = ?, completed = ?, priority = ?, due_date = ? "
             "WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
@@ -676,7 +744,29 @@ def update_todo(todo_id: int, payload: TodoIn, user: sqlite3.Row = Depends(get_c
         )
         if cur.rowcount == 0:
             raise HTTPException(404, "To-Do item not found")
+        _bot_cheer(conn, user["id"], todo_id, was_completed=bool(before["completed"]), completed=payload.completed)
     return TodoItem(id=todo_id, **payload.model_dump())
+
+
+def _bot_cheer(conn: sqlite3.Connection, user_id: int, todo_id: int, was_completed: bool, completed: bool) -> None:
+    # BOT과 친구인 사람이 할 일을 끝내면 BOT이 👏를 남기고, 완료를 취소하면 거둬들인다
+    if was_completed == completed:
+        return
+    bot_id = _bot_id(conn)
+    if bot_id is None or conn.execute(
+        "SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ?", (user_id, bot_id)
+    ).fetchone() is None:
+        return
+    if completed:
+        conn.execute(
+            "INSERT OR IGNORE INTO todo_reactions (todo_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?)",
+            (todo_id, bot_id, BOT_CHEER_EMOJI, datetime.now(timezone.utc).isoformat()),
+        )
+    else:
+        conn.execute(
+            "DELETE FROM todo_reactions WHERE todo_id = ? AND user_id = ? AND emoji = ?",
+            (todo_id, bot_id, BOT_CHEER_EMOJI),
+        )
 
 
 @app.delete("/todos/{todo_id}", status_code=204)  # 휴지통으로 이동(소프트 삭제) — 본인 소유가 아니면 404

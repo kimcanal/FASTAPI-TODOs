@@ -512,6 +512,9 @@
             25%, 60% { background: #f6e7b8; }
         }
         #todo-list li.flash { animation: todo-flash 1.3s ease; }
+        /* 반응 바의 마지막 버튼(👏)이 "삭제 버튼" 규칙(li button:last-child)에 걸려 빨갛게 보이던 것 */
+        .reaction-bar button:last-child:not(.picked) { color: inherit; border-color: var(--rule); }
+        .reaction-bar button:last-child:not(.picked):hover { background: rgb(30 38 32 / .06); }
 
         /* 3D 책상 — 남은 할 일은 떠 있는 메모, 끝낸 일은 오른쪽에 쌓이는 메모, 왼쪽 고리는 완료율 */
         #desk-card {
@@ -1229,12 +1232,18 @@
           });
         }
 
+        // 온보딩 BOT(서버가 자동으로 붙여주는 친구)은 이름 앞에 로봇 표시를 붙여 사람 친구와 구분한다
+        const BOT_USERNAME = "BOT";
+        function friendLabel(friend) {
+          return friend.username === BOT_USERNAME ? "🤖 BOT" : friend.username;
+        }
+
         function renderFriendList() {
           $("friend-empty").hidden = friends.length > 0;
           $("friend-list").replaceChildren(...friends.map((friend) => {
             const li = document.createElement("li");
             const name = Object.assign(document.createElement("span"), {
-              textContent: friend.username, className: "friend-name",
+              textContent: friendLabel(friend), className: "friend-name",
             });
             li.append(
               name,
@@ -1254,7 +1263,9 @@
 
         function openFriendTodos(friend) {
           currentFriend = friend;
-          $("friend-todos-title").textContent = `${friend.username}님의 할 일`;
+          $("friend-todos-title").textContent = friend.username === BOT_USERNAME
+            ? "🤖 BOT의 할 일 — 할 일을 끝내면 BOT이 👏를 남겨요"
+            : `${friend.username}님의 할 일`;
           $("friend-list-view").hidden = true;
           $("friend-todos-view").hidden = false;
           loadFriendTodos();
