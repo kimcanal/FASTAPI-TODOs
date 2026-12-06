@@ -1371,6 +1371,24 @@
           })();
         };
 
+        // 패널(캘린더·친구·휴지통·통계·계정)은 목록 카드 아래에 열려서, 할 일이 많으면 화면 밖에 생겨
+        // 버튼이 안 눌린 것처럼 보였다 — 열릴 때 그 패널까지 스크롤해서 보여준다
+        for (const [btnId, cardId] of [
+          ["calendar-toggle-btn", "calendar-card"],
+          ["friends-toggle-btn", "friends-card"],
+          ["trash-toggle-btn", "trash-card"],
+          ["stats-toggle-btn", "stats-card"],
+          ["account-toggle-btn", "account-card"],
+        ]) {
+          $(btnId).addEventListener("click", () => {
+            requestAnimationFrame(() => {
+              if ($(cardId).hidden) return;
+              const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+              $(cardId).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+            });
+          });
+        }
+
         setDefaultDueDate();
         load();
         loadVersion();
