@@ -9,6 +9,8 @@ import main
 @pytest.fixture(autouse=True)
 def isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_FILE", tmp_path / "test.db")
+    # 기존 테스트는 "친구가 아무도 없는 새 계정"을 전제로 하므로 BOT은 끈다 — BOT은 아래 전용 테스트에서 켠다
+    monkeypatch.setattr(main, "BOT_ENABLED", False)
     main.init_db()
 
 
@@ -600,3 +602,49 @@ def test_data_dir_env_moves_db_and_secret(tmp_path, monkeypatch):
     finally:
         monkeypatch.delenv("DATA_DIR")
         importlib.reload(main)
+
+
+# ── 온보딩 BOT 친구 ──
+
+@pytest.fixture
+def bot_on(monkeypatch):
+    monkeypatch.setattr(main, "BOT_ENABLED", True)
+    main.init_db()
+
+
+def test_new_user_gets_bot_as_friend_with_sample_todos(client, bot_on):
+    register(client)
+    friends = client.get("/friends").json()
+    assert [f["username"] for f in friends] == [main.BOT_USERNAME]
+    bot_todos = client.get(f"/friends/{friends[0]['id']}/todos").json()
+    assert [t["title"] for t in bot_todos] == [t["title"] for t in main.BOT_TODOS]
+
+
+def test_bot_account_cannot_log_in_or_be_registered(client, bot_on):
+    assert client.post("/auth/login", json={"username": main.BOT_USERNAME, "password": "0000"}).status_code == 422
+    assert client.post("/auth/register", json={"username": main.BOT_USERNAME}).status_code == 422
+
+
+def test_bot_cheers_when_todo_completed_and_withdraws_when_undone(client, bot_on):
+    register(client)
+    todo = client.post("/todos", json={"title": "과제 제출"}).json()
+    client.put(f"/todos/{todo['id']}", json={**todo, "completed": True})
+    assert client.get("/todos").json()[0]["reaction_counts"] == {main.BOT_CHEER_EMOJI: 1}
+    client.put(f"/todos/{todo['id']}", json={**todo, "completed": False})
+    assert client.get("/todos").json()[0]["reaction_counts"] == {}
+
+
+def test_bot_stays_removed_after_restart(client, bot_on):
+    register(client)
+    bot_id = client.get("/friends").json()[0]["id"]
+    assert client.delete(f"/friends/{bot_id}").status_code == 204
+    main.init_db()   # 서버 재시작
+    assert client.get("/friends").json() == []
+
+
+def test_existing_users_are_linked_to_bot_once(client, monkeypatch):
+    register(client)                     # BOT 기능이 꺼져 있을 때 가입한 사용자
+    assert client.get("/friends").json() == []
+    monkeypatch.setattr(main, "BOT_ENABLED", True)
+    main.init_db()                       # 기능을 켜고 재시작하면 한 번 연결된다
+    assert [f["username"] for f in client.get("/friends").json()] == [main.BOT_USERNAME]

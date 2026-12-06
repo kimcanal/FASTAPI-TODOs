@@ -494,6 +494,55 @@
             margin-left: .15rem;
         }
         .reaction-bar button.picked .reaction-count { color: var(--surface); }
+        /* ── v11.4.0 UI 다듬기 ───────────────────────────────────────── */
+        body { max-width: 720px; }
+        .card {
+            border-radius: 14px;
+            box-shadow: 0 1px 0 rgb(30 38 32 / .04), 0 18px 40px -28px rgb(30 38 32 / .45);
+        }
+        #todo-list li { transition: background-color .18s ease, transform .18s ease; border-radius: 6px; }
+        #todo-list li:not(.todo-group-heading):hover { background: rgb(255 255 255 / .65); }
+        /* 날짜·반응 배지는 내용만큼만 — li span 의 최소 폭(8rem) 때문에 입력칸처럼 늘어나 보이던 것 */
+        li span.badge { flex: none; min-width: 0; }
+        li input[type="checkbox"] { accent-color: var(--done); }
+        #user-bar button { border-radius: 999px; padding-inline: .8rem; transition: background-color .15s, color .15s; }
+        #user-bar button:hover { background: var(--ink); color: var(--surface); }
+        @keyframes todo-flash {
+            0%, 100% { background: transparent; }
+            25%, 60% { background: #f6e7b8; }
+        }
+        #todo-list li.flash { animation: todo-flash 1.3s ease; }
+        /* 반응 바의 마지막 버튼(👏)이 "삭제 버튼" 규칙(li button:last-child)에 걸려 빨갛게 보이던 것 */
+        .reaction-bar button:last-child:not(.picked) { color: inherit; border-color: var(--rule); }
+        .reaction-bar button:last-child:not(.picked):hover { background: rgb(30 38 32 / .06); }
+
+        /* 3D 책상 — 남은 할 일은 떠 있는 메모, 끝낸 일은 오른쪽에 쌓이는 메모, 왼쪽 고리는 완료율 */
+        #desk-card {
+            position: relative;
+            height: clamp(170px, 42vw, 300px);
+            padding: 0;
+            margin-bottom: 1rem;
+            overflow: hidden;
+            background:
+                radial-gradient(120% 90% at 30% 0%, #ffffff 0%, rgb(255 255 255 / 0) 60%),
+                linear-gradient(180deg, #f6f7ef 0%, #e9ecdf 100%);
+        }
+        #desk-card[hidden] { display: none; }
+        #desk-canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+        #desk-stats {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            line-height: 1.1;
+        }
+        #desk-percent { font-family: "Gowun Batang", serif; font-size: clamp(1.15rem, 3.4vw, 1.6rem); font-weight: 700; }
+        #desk-sub { font-size: .72rem; color: var(--muted); margin-top: .2rem; white-space: nowrap; }
+        #desk-hint {
+            position: absolute; right: .8rem; bottom: .55rem;
+            font-size: .7rem; color: var(--muted); pointer-events: none;
+        }
+        @media (max-width: 520px) { #desk-hint { display: none; } }
     </style>
 </head>
 <body>
@@ -508,10 +557,15 @@
         <button type="button" id="logout-btn">로그아웃</button>
     </div>
     <h1>할 일 목록</h1>
+    <div class="card" id="desk-card" hidden>
+        <canvas id="desk-canvas" aria-label="할 일 3D 보기: 떠 있는 메모는 남은 일, 오른쪽에 쌓인 메모는 끝낸 일" role="img"></canvas>
+        <div id="desk-stats"><div id="desk-percent">0%</div><div id="desk-sub"></div></div>
+        <span id="desk-hint">메모를 누르면 그 할 일로 이동해요</span>
+    </div>
     <div class="card">
         <form id="todo-form">
-            <input type="text" id="title" placeholder="제목 (예: 20231234)" required>
-            <input type="text" id="description" placeholder="설명 (예: 홍길동)">
+            <input type="text" id="title" placeholder="할 일 (예: 4L 회고 작성)" required>
+            <input type="text" id="description" placeholder="메모 (선택)">
             <select id="priority">
                 <option value="normal">보통</option>
                 <option value="high">중요</option>
@@ -751,6 +805,7 @@
           if (todo.id === editingId) return buildEditingLi(todo);
 
           const li = document.createElement("li");
+          li.dataset.id = todo.id;
           const check = Object.assign(document.createElement("input"), {
             type: "checkbox",
             checked: todo.completed,
@@ -815,6 +870,10 @@
           listEl.replaceChildren(...children);
 
           if (editingId !== null) listEl.querySelector(".edit-title")?.focus();
+
+          // 3D 책상(모듈 스크립트)이 늦게 로드돼도 최신 목록을 받을 수 있게 전역에 두고 이벤트로도 알린다
+          window.__todos = allTodos;
+          window.dispatchEvent(new CustomEvent("todos:render", { detail: allTodos }));
         }
 
         function startEdit(id) {
@@ -1173,12 +1232,18 @@
           });
         }
 
+        // 온보딩 BOT(서버가 자동으로 붙여주는 친구)은 이름 앞에 로봇 표시를 붙여 사람 친구와 구분한다
+        const BOT_USERNAME = "BOT";
+        function friendLabel(friend) {
+          return friend.username === BOT_USERNAME ? "🤖 BOT" : friend.username;
+        }
+
         function renderFriendList() {
           $("friend-empty").hidden = friends.length > 0;
           $("friend-list").replaceChildren(...friends.map((friend) => {
             const li = document.createElement("li");
             const name = Object.assign(document.createElement("span"), {
-              textContent: friend.username, className: "friend-name",
+              textContent: friendLabel(friend), className: "friend-name",
             });
             li.append(
               name,
@@ -1198,7 +1263,9 @@
 
         function openFriendTodos(friend) {
           currentFriend = friend;
-          $("friend-todos-title").textContent = `${friend.username}님의 할 일`;
+          $("friend-todos-title").textContent = friend.username === BOT_USERNAME
+            ? "🤖 BOT의 할 일 — 할 일을 끝내면 BOT이 👏를 남겨요"
+            : `${friend.username}님의 할 일`;
           $("friend-list-view").hidden = true;
           $("friend-todos-view").hidden = false;
           loadFriendTodos();
@@ -1315,11 +1382,323 @@
           })();
         };
 
+        // 패널(캘린더·친구·휴지통·통계·계정)은 목록 카드 아래에 열려서, 할 일이 많으면 화면 밖에 생겨
+        // 버튼이 안 눌린 것처럼 보였다 — 열릴 때 그 패널까지 스크롤해서 보여준다
+        for (const [btnId, cardId] of [
+          ["calendar-toggle-btn", "calendar-card"],
+          ["friends-toggle-btn", "friends-card"],
+          ["trash-toggle-btn", "trash-card"],
+          ["stats-toggle-btn", "stats-card"],
+          ["account-toggle-btn", "account-card"],
+        ]) {
+          $(btnId).addEventListener("click", () => {
+            requestAnimationFrame(() => {
+              if ($(cardId).hidden) return;
+              const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+              $(cardId).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+            });
+          });
+        }
+
         setDefaultDueDate();
         load();
         loadVersion();
         loadUser();
         loadStats();
+    </script>
+    <script type="importmap">
+        { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+    </script>
+    <script type="module">
+        // 3D 책상: 남은 할 일은 떠 있는 메모, 끝낸 일은 오른쪽 더미, 왼쪽 고리는 완료율.
+        // three.js(CDN)를 못 불러오거나 WebGL이 없으면 카드를 숨긴 채로 두고 목록만 쓴다.
+        import * as THREE from "three";
+
+        const card = document.getElementById("desk-card");
+        const canvas = document.getElementById("desk-canvas");
+        const statsEl = document.getElementById("desk-stats");
+        const percentEl = document.getElementById("desk-percent");
+        const subEl = document.getElementById("desk-sub");
+        const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        const COLORS = {
+          ink: "#1e2620", muted: "#6b7262", rule: 0xc7d0be, done: 0x3f6b4a,
+          noteHigh: "#f6ddd5", noteNormal: "#fbf5df", noteDone: "#e3ead4", pin: 0x8c3229,
+        };
+        const MAX_ACTIVE = 6, MAX_DONE = 10;
+
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        } catch {
+          renderer = null;
+        }
+
+        if (renderer) {
+          card.hidden = false;
+          renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+          const camBase = new THREE.Vector3(0.25, 1.25, 5.9);
+          const lookAt = new THREE.Vector3(0.25, 0.05, 0);
+
+          scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dccd, 2.2));
+          const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+          sun.position.set(-3, 6, 5);
+          sun.castShadow = true;
+          sun.shadow.mapSize.set(1024, 1024);
+          sun.shadow.camera.left = -6; sun.shadow.camera.right = 6;
+          sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4;
+          sun.shadow.radius = 6;
+          scene.add(sun);
+
+          const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(30, 12),
+            new THREE.ShadowMaterial({ opacity: 0.13 }),
+          );
+          ground.rotation.x = -Math.PI / 2;
+          ground.position.y = -0.85;
+          ground.receiveShadow = true;
+          scene.add(ground);
+
+          // 완료율 고리
+          const ring = new THREE.Group();
+          ring.position.set(-3.1, 0.2, 0);
+          scene.add(ring);
+          const ringTrack = new THREE.Mesh(
+            new THREE.TorusGeometry(0.9, 0.07, 20, 120),
+            new THREE.MeshStandardMaterial({ color: COLORS.rule, roughness: 0.9 }),
+          );
+          ring.add(ringTrack);
+          const ringFillMat = new THREE.MeshStandardMaterial({ color: COLORS.done, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide });
+          let ringFill = null;
+          let ringShown = 0, ringTarget = 0;
+          function setRingArc(ratio) {
+            if (ringFill) { ring.remove(ringFill); ringFill.geometry.dispose(); }
+            const arc = Math.max(0.0001, ratio) * Math.PI * 2;
+            ringFill = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.105, 20, 160, arc), ringFillMat);
+            ringFill.rotation.z = Math.PI / 2 - arc;    // 12시에서 시작해 시계 방향으로 차오르게
+            ringFill.castShadow = true;
+            ring.add(ringFill);
+          }
+          setRingArc(0);
+
+          // 메모 한 장의 앞면 그림 (제목·마감일·우선순위 압정)
+          const fontFamily = getComputedStyle(document.body).fontFamily;
+          function noteTexture(todo) {
+            const c = document.createElement("canvas");
+            c.width = 512; c.height = 512;
+            const g = c.getContext("2d");
+            g.fillStyle = todo.completed ? COLORS.noteDone : todo.priority === "high" ? COLORS.noteHigh : COLORS.noteNormal;
+            g.fillRect(0, 0, 512, 512);
+            g.strokeStyle = "rgba(30,38,32,.08)";
+            g.lineWidth = 2;
+            for (let y = 150; y < 500; y += 52) { g.beginPath(); g.moveTo(36, y); g.lineTo(476, y); g.stroke(); }
+            g.fillStyle = COLORS.muted;
+            g.font = `600 34px ${fontFamily}`;
+            g.fillText(todo.completed ? "완료" : todo.priority === "high" ? "중요" : "보통", 40, 82);
+            if (todo.due_date) {
+              g.textAlign = "right";
+              g.fillText(todo.due_date.slice(5).replace("-", "/"), 472, 82);
+              g.textAlign = "left";
+            }
+            g.fillStyle = COLORS.ink;
+            g.font = `700 66px ${fontFamily}`;
+            const words = [...todo.title];
+            let line = "", y = 200, lines = 0;
+            for (const ch of words) {
+              if (g.measureText(line + ch).width > 430) {
+                g.fillText(line, 40, y); y += 80; line = ch; lines += 1;
+                if (lines === 3) { line = "…"; break; }
+              } else line += ch;
+            }
+            g.fillText(line, 40, y);
+            if (todo.completed) {
+              g.strokeStyle = "rgba(63,107,74,.85)";
+              g.lineWidth = 14;
+              g.beginPath(); g.moveTo(330, 400); g.lineTo(380, 450); g.lineTo(470, 340); g.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 4;
+            return tex;
+          }
+
+          const noteGeo = new THREE.BoxGeometry(1.08, 1.08, 0.025);
+          const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf2efe2, roughness: 1 });
+          const pinGeo = new THREE.SphereGeometry(0.07, 20, 16);
+          const pinMat = new THREE.MeshStandardMaterial({ color: COLORS.pin, roughness: 0.35 });
+          const notes = new Map();   // todo.id -> { mesh, key, target, phase }
+
+          function makeNote(todo) {
+            const face = new THREE.MeshStandardMaterial({ map: noteTexture(todo), roughness: 0.95 });
+            const mesh = new THREE.Mesh(noteGeo, [edgeMat, edgeMat, edgeMat, edgeMat, face, edgeMat]);
+            mesh.castShadow = true;
+            mesh.userData.todoId = todo.id;
+            if (todo.priority === "high" && !todo.completed) {
+              const pin = new THREE.Mesh(pinGeo, pinMat);
+              pin.position.set(0, 0.43, 0.05);
+              pin.castShadow = true;
+              mesh.add(pin);
+            }
+            return mesh;
+          }
+          function disposeNote(note) {
+            scene.remove(note.mesh);
+            note.mesh.material[4].map.dispose();
+            note.mesh.material[4].dispose();
+          }
+
+          function sync(todos) {
+            const active = todos.filter((t) => !t.completed)
+              .sort((a, b) => (a.priority === "high" ? 0 : 1) - (b.priority === "high" ? 0 : 1)
+                || (a.due_date || "9999").localeCompare(b.due_date || "9999"))
+              .slice(0, MAX_ACTIVE);
+            const done = todos.filter((t) => t.completed).slice(-MAX_DONE);
+            const keep = new Set();
+
+            const n = active.length;
+            // 두 줄로 엇갈려 붙여서 메모끼리 제목을 가리지 않게 한다
+            const step = n > 1 ? Math.min(1.25, 4.2 / (n - 1)) : 0;
+            active.forEach((todo, i) => {
+              const x = 0.5 + (i - (n - 1) / 2) * step;
+              const row = n > 3 ? i % 2 : 0;
+              placeNote(todo, keep, {
+                pos: new THREE.Vector3(x, row ? -0.22 : 0.62, row ? 0.3 : 0),
+                rot: new THREE.Euler(-0.08, (x - 0.6) * -0.09, (i % 2 ? -1 : 1) * 0.07),
+                float: true,
+              });
+            });
+            done.forEach((todo, i) => {
+              placeNote(todo, keep, {
+                pos: new THREE.Vector3(3.75, -0.62 + i * 0.035, 0.2),
+                rot: new THREE.Euler(-1.15, 0, (i % 2 ? -1 : 1) * 0.12 + i * 0.05),
+                float: false,
+              });
+            });
+            for (const [id, note] of notes) if (!keep.has(id)) { disposeNote(note); notes.delete(id); }
+
+            const total = todos.length, finished = todos.filter((t) => t.completed).length;
+            ringTarget = total ? finished / total : 0;
+            percentEl.textContent = `${Math.round(ringTarget * 100)}%`;
+            subEl.textContent = total ? `완료 ${finished} / ${total}` : "할 일을 추가해 보세요";
+          }
+
+          function placeNote(todo, keep, target) {
+            keep.add(todo.id);
+            const key = `${todo.title}|${todo.priority}|${todo.due_date}|${todo.completed}`;
+            let note = notes.get(todo.id);
+            if (note && note.key !== key) {
+              // 상태가 바뀐 메모는 그림만 새로 그리고 위치는 이어서 움직인다 (완료하면 더미로 날아감)
+              const fresh = makeNote(todo);
+              fresh.position.copy(note.mesh.position);
+              fresh.quaternion.copy(note.mesh.quaternion);
+              disposeNote(note);
+              note = { ...note, mesh: fresh, key };
+              scene.add(fresh);
+              notes.set(todo.id, note);
+            }
+            if (!note) {
+              const mesh = makeNote(todo);
+              mesh.position.copy(target.pos).add(new THREE.Vector3(0, 2.2, 0));
+              mesh.rotation.copy(target.rot);
+              scene.add(mesh);
+              note = { mesh, key, phase: Math.random() * Math.PI * 2 };
+              notes.set(todo.id, note);
+            }
+            note.target = target;
+            note.targetQuat = new THREE.Quaternion().setFromEuler(target.rot);
+          }
+
+          // 메모 클릭 → 목록의 그 항목으로 스크롤하고 잠깐 강조
+          const raycaster = new THREE.Raycaster();
+          const pointer = new THREE.Vector2();
+          let hovered = null;
+          const parallax = new THREE.Vector2();
+          function pick(event) {
+            const r = canvas.getBoundingClientRect();
+            pointer.set(((event.clientX - r.left) / r.width) * 2 - 1, -((event.clientY - r.top) / r.height) * 2 + 1);
+            raycaster.setFromCamera(pointer, camera);
+            const hit = raycaster.intersectObjects([...notes.values()].map((n) => n.mesh), false)[0];
+            return hit ? hit.object : null;
+          }
+          canvas.addEventListener("pointermove", (e) => {
+            hovered = pick(e);
+            canvas.style.cursor = hovered ? "pointer" : "default";
+            const r = canvas.getBoundingClientRect();
+            parallax.set((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+          });
+          canvas.addEventListener("pointerleave", () => { hovered = null; parallax.set(0, 0); });
+          canvas.addEventListener("click", (e) => {
+            const mesh = pick(e);
+            if (!mesh) return;
+            const li = document.querySelector(`#todo-list li[data-id="${mesh.userData.todoId}"]`);
+            if (!li) return;
+            li.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+            li.classList.remove("flash"); void li.offsetWidth; li.classList.add("flash");
+          });
+
+          function resize() {
+            const { clientWidth: w, clientHeight: h } = canvas;
+            if (!w || !h) return;
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            // 좁은 화면에서는 뒤로 물러나 양 끝(고리·완료 더미)이 잘리지 않게
+            camera.position.copy(camBase).multiplyScalar(Math.max(1, 2.75 / camera.aspect));
+            camera.updateProjectionMatrix();
+          }
+          new ResizeObserver(resize).observe(canvas);
+          resize();
+
+          const clock = new THREE.Clock();
+          const tmpV = new THREE.Vector3();
+          function frame() {
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const t = clock.elapsedTime;
+            const k = reduceMotion ? 1 : 1 - Math.pow(0.002, dt);   // 프레임 속도와 무관한 감쇠
+
+            for (const note of notes.values()) {
+              const { mesh, target } = note;
+              tmpV.copy(target.pos);
+              if (target.float && !reduceMotion) tmpV.y += Math.sin(t * 1.3 + note.phase) * 0.05;
+              if (mesh === hovered && target.float) tmpV.y += 0.18;
+              mesh.position.lerp(tmpV, k);
+              mesh.quaternion.slerp(note.targetQuat, k);
+              const s = mesh === hovered ? 1.07 : 1;
+              mesh.scale.lerp(tmpV.set(s, s, 1), k);
+            }
+
+            if (Math.abs(ringShown - ringTarget) > 0.001) {
+              ringShown += (ringTarget - ringShown) * (reduceMotion ? 1 : Math.min(1, dt * 4));
+              setRingArc(ringShown);
+            }
+            ring.rotation.y = reduceMotion ? 0.25 : 0.25 + Math.sin(t * 0.6) * 0.12;
+            ring.rotation.x = -0.12;
+
+            const base = camBase.clone().multiplyScalar(Math.max(1, 2.75 / camera.aspect));
+            camera.position.lerp(base.add(tmpV.set(parallax.x * 0.9, -parallax.y * 0.5, 0)), 0.06);
+            camera.lookAt(lookAt);
+
+            renderer.render(scene, camera);
+
+            // 고리 가운데에 퍼센트 글자를 붙인다
+            tmpV.copy(ring.position).project(camera);
+            statsEl.style.left = `${(tmpV.x * 0.5 + 0.5) * canvas.clientWidth}px`;
+            statsEl.style.top = `${(-tmpV.y * 0.5 + 0.5) * canvas.clientHeight}px`;
+
+            requestAnimationFrame(frame);
+          }
+
+          const start = () => {
+            if (window.__todos) sync(window.__todos);
+            window.addEventListener("todos:render", (e) => sync(e.detail));
+            requestAnimationFrame(frame);
+          };
+          (document.fonts?.ready ?? Promise.resolve()).then(start);
+        }
     </script>
 </body>
 </html>
