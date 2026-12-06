@@ -18,3 +18,4 @@ fastapi-app/.pytest_cache/
 jmeter/results.jtl
 jmeter/report/
 jmeter/jmeter.log
+fastapi-app/.venv/
