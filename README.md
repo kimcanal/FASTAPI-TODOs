@@ -2,9 +2,13 @@
 
 계정별로 할 일을 관리하는 간단한 To-Do List 웹앱입니다. FastAPI + SQLite로 만들었고, Docker 컨테이너로 패키징해서 Jenkins로 배포합니다.
 
-| 로그인 | 할 일 목록 | 릴리스 노트 |
+![할 일 목록 화면 (데스크톱)](docs/screenshots/todos.png)
+
+| 로그인 | 모바일 | 릴리스 노트 |
 | --- | --- | --- |
-| ![로그인 화면](docs/screenshots/login.png) | ![할 일 목록 화면](docs/screenshots/todos.png) | ![릴리스 노트 화면](docs/screenshots/release-notes.png) |
+| ![로그인 화면](docs/screenshots/login.png) | ![모바일 화면](docs/screenshots/todos-mobile.png) | ![릴리스 노트 화면](docs/screenshots/release-notes.png) |
+
+> 스크린샷은 데모 계정(`scripts/seed_demo_data.py`, `scripts/seed_demo_history.py`)으로 찍은 v11.5.0 화면입니다.
 
 ## 주요 기능
 
@@ -15,6 +19,9 @@
 - 할 일을 모두 끝내면 축하 배너 표시 + 매일 전부 완료 시 연속 달성 스트릭 집계(`GET /stats`)
 - 학번으로 친구 추가(승인 절차 없이 바로 양방향 연결), 친구의 할 일을 읽기 전용으로 보고 이모지로 반응 남기기 — 받은 반응은 본인 목록에도 읽기 전용 배지로 표시됩니다
 - 캘린더 뷰 — 월별 그리드에서 내 할 일 마감일과 서강대학교 학사일정(개강/중간·기말고사/방학 등, 수동 입력된 정적 데이터)을 함께 확인
+- 3D 책상 패널(three.js) — 남은 할 일은 떠 있는 메모, 끝낸 일은 쌓인 메모, 완료율은 고리로 표시. 메모를 누르면 목록의 그 항목으로 이동 (WebGL이 없으면 자동으로 숨김)
+- 온보딩 BOT 친구 — 가입하면 `🤖 BOT`이 자동으로 친구가 되고, 할 일을 완료하면 BOT이 👏 반응을 남김 (`TODO_BOT=0`으로 끌 수 있음)
+- 반응형 레이아웃 — 넓은 화면은 왼쪽 사이드바 + 전체 폭 본문(3D 패널 위, 목록과 열린 패널 나란히), 모바일은 한 단. 고딕체(Pretendard) 기반의 깔끔한 테마
 - 모바일 화면 대응 (iOS 자동 확대 방지, 좁은 화면 레이아웃)
 - 현재 버전 및 릴리스 노트 확인 (`GET /api/version`, `GET /release-notes`)
 - 배포/모니터링용 헬스체크 (`GET /health`), Docker `HEALTHCHECK`로 `docker ps`에 `healthy` 표시
@@ -27,7 +34,7 @@
 - **FastAPI** + **Uvicorn**
 - **SQLite** — 계정(`users`)과 할 일(`todos`) 저장, WAL 모드로 다중 프로세스 동시 접근 처리
 - **세션 인증** — `itsdangerous` 서명 쿠키, 비밀번호는 PBKDF2(+salt)로 해시 저장
-- **pytest** + **pytest-cov** + **pytest-html** — 인증 플로우·계정 간 데이터 격리 포함 29개 테스트, 라인 커버리지 99%+
+- **pytest** + **pytest-cov** + **pytest-html** — 인증 플로우·계정 간 데이터 격리·BOT 포함 61개 단위 테스트, 라인 커버리지 99%+
 - **Playwright** (`@playwright/test`) — 배포된 앱을 실제 브라우저로 조작하는 UI 테스트
 - **Docker** / **Docker Compose** — `python:3.13-slim` 기반, root가 아닌 `appuser`로 실행
 - **Docker Hub** — 배포 이미지 저장소 (`lucatonikroos/fastapi-app`)
@@ -55,7 +62,8 @@ fastapi-app/
 │   ├── test_main.py                   # 단위 테스트 (TestClient, 100% 커버리지)
 │   └── test_integration_deployed.py   # 배포 환경 API 통합 테스트 (실제 HTTP, `-m integration`)
 └── scripts/
-    └── seed_demo_data.py        # 발표/데모용 샘플 데이터(계정·할 일·친구·반응) 채우기
+    ├── seed_demo_data.py        # 발표/데모용 샘플 데이터(계정·할 일·친구·반응) 채우기
+    └── seed_demo_history.py     # 데모 계정에 지난 13일치 완료 기록·스트릭 채우기 (실제 계정에는 쓰지 않음)
 ui-tests/                     # Playwright UI 테스트 (배포된 앱을 브라우저로 조작)
 alloy/
 └── config.alloy             # Alloy가 fastapi-app 컨테이너 로그를 찾아 Loki로 push하는 설정
@@ -93,6 +101,7 @@ docker compose down                 # 중지 (데이터 볼륨은 유지, 지우
 | `DATA_DIR` | 앱 폴더 (Docker: `/app/data`) | `todo.db`, `.session_secret` 저장 위치 |
 | `BUILD_NUMBER` | `local` | 화면 하단/`/api/version`에 표시되는 빌드 번호 (Jenkins가 전달) |
 | `GIT_COMMIT` | `unknown` | 화면 하단/`/api/version`에 표시되는 커밋 (Jenkins가 전달) |
+| `TODO_BOT` | `1` | `0`이면 온보딩 BOT 친구 기능을 끔 |
 | `SESSION_SECRET` | 자동 생성 | 세션 쿠키 서명 키 (지정하지 않으면 `DATA_DIR/.session_secret`에 생성) |
 
 ## 테스트

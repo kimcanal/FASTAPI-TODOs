@@ -5,21 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>할 일 목록</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='3' width='18' height='18' rx='2' fill='none' stroke='%231E2620' stroke-width='2'/%3E%3Cpath d='M7 12l3 3 7-7' fill='none' stroke='%231E2620' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
     <style>
         :root {
-            --paper: #eef0e6;
-            --surface: #f8f9f2;
-            --ink: #1e2620;
-            --muted: #6b7262;
-            --rule: #c7d0be;
-            --accent: #8c3229;
+            --paper: #f4f5f7;        /* 앱 바탕 */
+            --surface: #ffffff;      /* 카드 */
+            --ink: #191f28;
+            --muted: #6b7684;
+            --rule: #e5e8eb;
+            --accent: #e5484d;       /* 중요·삭제·마감 지남 */
             --accent-ink: #ffffff;
-            --done: #3f6b4a;
-            --done-bg: #e3ead4;
+            --primary: #3182f6;      /* 추가·선택된 메뉴 */
+            --primary-soft: #e8f3ff;
+            --done: #3182f6;
+            --done-bg: #e8f3ff;
         }
         * { box-sizing: border-box; }
         html { background: var(--paper); }
@@ -31,9 +30,7 @@
             margin-block: clamp(1rem, 5vh, 2.5rem) 2rem;
             padding-inline: clamp(1rem, 4vw, 1.5rem);
             color: var(--ink);
-            background:
-                repeating-linear-gradient(var(--paper) 0 27px, var(--rule) 27px 28px),
-                var(--paper);
+            background: var(--paper);
             min-height: 100vh;
             min-height: 100svh;      /* 모바일 주소창이 접히고 펼쳐져도 높이가 들썩이지 않게 */
             line-height: 1.5;
@@ -45,7 +42,7 @@
         a { color: var(--ink); }
         :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
         h1 {
-            font-family: "Gowun Batang", serif;
+            font-family: inherit;
             font-size: clamp(1.3rem, 4vw + .5rem, 1.55rem);
             font-weight: 700;
             margin: 0 0 1.25rem;
@@ -222,7 +219,7 @@
             border-left: none;
             border-bottom: none;
             padding: .9rem .25rem .3rem;
-            font-family: "Gowun Batang", serif;
+            font-family: inherit;
             font-size: .95rem;
             color: var(--muted);
         }
@@ -309,7 +306,7 @@
             padding-bottom: .75rem;
             border-bottom: 1px solid var(--rule);
         }
-        #trash-header h2 { font-family: "Gowun Batang", serif; font-size: 1.05rem; margin: 0; }
+        #trash-header h2 { font-family: inherit; font-size: 1.05rem; margin: 0; }
         #trash-header p { margin: 0; font-size: .8rem; color: var(--muted); flex: 1 1 14rem; }
         #trash-empty { color: var(--muted); font-size: .9rem; padding: .5rem .25rem; }
         #trash-list li span.trash-meta { flex: none; font-size: .78rem; color: var(--muted); }
@@ -320,7 +317,7 @@
             justify-content: space-between;
             margin-bottom: 1rem;
         }
-        #stats-header h2 { font-family: "Gowun Batang", serif; font-size: 1.05rem; margin: 0; }
+        #stats-header h2 { font-family: inherit; font-size: 1.05rem; margin: 0; }
         /* 완료율을 막대그래프 대신 날짜 도장(스탬프) 한 줄로 — 꾹꾹 눌러찍은 잉크 농도가
            그날 완료율을, 점선 테두리만 있는 빈 동그라미가 "그날은 할 일이 없었음"을 나타낸다 */
         #completion-chart {
@@ -373,7 +370,7 @@
             margin-bottom: .75rem;
         }
         #calendar-header h2 {
-            font-family: "Gowun Batang", serif;
+            font-family: inherit;
             font-size: 1.05rem;
             margin: 0;
             flex: 1;
@@ -437,7 +434,7 @@
             border-top: 1px solid var(--rule);
         }
         #calendar-agenda h3 {
-            font-family: "Gowun Batang", serif;
+            font-family: inherit;
             font-size: .95rem;
             margin: 0 0 .5rem;
         }
@@ -448,7 +445,7 @@
         }
         #calendar-agenda-empty { color: var(--muted); font-size: .85rem; padding: .25rem; }
         #account-card { margin-top: 1rem; }
-        #account-card h2 { font-family: "Gowun Batang", serif; font-size: 1.05rem; margin: 0 0 1rem; }
+        #account-card h2 { font-family: inherit; font-size: 1.05rem; margin: 0 0 1rem; }
         #password-form { flex-direction: column; }
         #password-form input { width: 100%; }
         #friends-card { margin-top: 1rem; }
@@ -463,7 +460,7 @@
             padding-bottom: .75rem;
             border-bottom: 1px solid var(--rule);
         }
-        #friend-todos-header h2 { font-family: "Gowun Batang", serif; font-size: 1.05rem; margin: 0; flex: 1; }
+        #friend-todos-header h2 { font-family: inherit; font-size: 1.05rem; margin: 0; flex: 1; }
         #friend-empty { color: var(--muted); font-size: .9rem; padding: .5rem .25rem; }
         #friend-todo-list li { flex-direction: column; align-items: stretch; }
         #friend-todo-list .friend-todo-main {
@@ -536,13 +533,131 @@
             pointer-events: none;
             line-height: 1.1;
         }
-        #desk-percent { font-family: "Gowun Batang", serif; font-size: clamp(1.15rem, 3.4vw, 1.6rem); font-weight: 700; }
+        #desk-percent { font-family: inherit; font-size: clamp(1.15rem, 3.4vw, 1.6rem); font-weight: 700; }
         #desk-sub { font-size: .72rem; color: var(--muted); margin-top: .2rem; white-space: nowrap; }
         #desk-hint {
             position: absolute; right: .8rem; bottom: .55rem;
             font-size: .7rem; color: var(--muted); pointer-events: none;
         }
         @media (max-width: 520px) { #desk-hint { display: none; } }
+        /* ── 넓은 화면: 할 일 목록(왼쪽) + 3D·패널(오른쪽) 2단 ───────────── */
+        #layout { display: flex; flex-direction: column; }
+        #col-side, #col-main { display: contents; }
+        #col-side > .card { order: 1; }   /* 좁은 화면: 3D → 할 일 목록 → 열린 패널 순서 */
+        #desk-card { order: -1; }   /* 3D 는 어느 폭에서든 맨 위, 본문 전체 폭 */
+        @media (min-width: 1280px) {
+            #layout {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) clamp(340px, 36%, 540px);
+                gap: 0 1.25rem;
+                align-items: start;
+            }
+            #desk-card { grid-column: 1 / -1; grid-row: 1; }
+            #col-main { display: block; grid-column: 1; grid-row: 2; }
+            #col-side > .card { margin: 0 0 1rem; }   /* 왼쪽 목록 카드와 윗선을 맞춘다 */
+            /* 열린 패널이 없으면 오른쪽 단을 비워 두지 않고 목록이 전체 폭을 쓴다 */
+            #layout:not(:has(#col-side > .card:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+            #layout:not(:has(#col-side > .card:not([hidden]))) #col-side { display: none; }
+            /* 오른쪽 단은 스크롤해도 따라와서, 긴 목록을 내려도 3D·패널이 보인다 */
+            #col-side {
+                display: block; grid-column: 2; grid-row: 2;
+                position: sticky; top: 1rem;
+                max-height: calc(100vh - 2rem); overflow-y: auto;
+                padding: 2px 6px 6px; margin: -2px -6px 0;   /* 카드 그림자가 잘리지 않게 */
+                scrollbar-width: thin;
+            }
+        }
+        /* ── 넓은 화면: 왼쪽 사이드바(메뉴) + 화면 폭을 다 쓰는 본문 ─────────── */
+        @media (min-width: 1024px) {
+            body {
+                max-width: none;
+                margin: 0;
+                padding: 0 clamp(1.5rem, 3vw, 2.5rem) 0 0;
+                display: grid;
+                grid-template-columns: 220px minmax(0, 1fr);
+                column-gap: clamp(1.5rem, 3vw, 2.5rem);
+                align-content: start;
+            }
+            body > * { grid-column: 2; }
+            h1 { margin-top: 2rem; }
+            footer { margin-bottom: 1.5rem; }
+            #user-bar {
+                grid-column: 1; grid-row: 1 / span 20;
+                position: sticky; top: 0;
+                height: 100vh; height: 100svh;
+                display: flex; flex-direction: column; flex-wrap: nowrap;
+                align-items: stretch; justify-content: flex-start;
+                gap: .2rem;
+                margin: 0;
+                padding: 2rem .9rem 1.25rem;
+                background: var(--surface);
+                border-right: 1px solid var(--rule);
+            }
+            #username-info { order: -2; font-size: 1rem; font-weight: 700; color: var(--ink); padding: 0 .75rem; }
+            #streak-info { order: -1; padding: 0 .75rem; margin-bottom: 1rem; }
+            #streak-info:empty { margin-bottom: .6rem; }
+            #user-bar button {
+                text-align: left;
+                border: 0;
+                border-radius: 8px;
+                padding: .55rem .75rem;
+                font-size: .92rem;
+                color: var(--ink);
+            }
+            #user-bar button:hover { background: var(--paper); color: var(--ink); }
+            #user-bar button.active,
+            #user-bar button.active:hover { background: var(--ink); color: var(--surface); }
+            #logout-btn { margin-top: auto; color: var(--muted) !important; }
+        }
+        /* ── 깔끔한 테마: 공책 줄·기울어진 메모·명조체를 걷어내고 평평한 카드 + 고딕체 ── */
+        html, body { background: var(--paper); }
+        body { letter-spacing: -0.01em; }
+        h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; }
+        h2, h3 { font-weight: 700; letter-spacing: -0.02em; }
+        .card {
+            border: 1px solid var(--rule);
+            border-radius: 16px;
+            box-shadow: 0 1px 2px rgb(0 0 0 / .04);
+        }
+        input[type="text"], input[type="password"], input[type="date"], select {
+            border-radius: 10px;
+            border-color: var(--rule);
+            background: #fff;
+        }
+        input:focus, select:focus { border-color: var(--primary) !important; box-shadow: 0 0 0 3px rgb(49 130 246 / .15) !important; outline: none; }
+        button { border-radius: 10px; }
+        button:hover { background: #f2f4f6; }
+        form button[type="submit"] { background: var(--primary); border-color: var(--primary); }
+        form button[type="submit"]:hover { background: #1b64da; border-color: #1b64da; }
+        #filters button.active { background: var(--ink); border-color: var(--ink); }
+        #deadline-banner {
+            transform: none;
+            box-shadow: none;
+            border: 0;
+            border-radius: 10px;
+            background: #fff1f1;
+            color: #b42318;
+            font-weight: 500;
+        }
+        #deadline-banner::before { box-shadow: none; top: 50%; transform: translateY(-50%); }
+        @media (min-width: 1280px) {
+            /* 넓은 화면에서는 입력칸·추가 버튼을 한 줄에 */
+            #todo-form { flex-wrap: nowrap; }
+            #todo-form #title { flex: 2 1 0; min-width: 0; }
+            #todo-form #description { flex: 1.4 1 0; min-width: 0; }
+            #todo-form select, #todo-form input[type="date"], #todo-form button { flex: none; }
+        }
+        li.todo-group-heading { font-size: .8rem; font-weight: 700; letter-spacing: .02em; }
+        #todo-list li:not(.todo-group-heading):hover { background: #f9fafb; }
+        @keyframes todo-flash { 0%, 100% { background: transparent; } 25%, 60% { background: var(--primary-soft); } }
+        #desk-card { background: linear-gradient(180deg, #ffffff 0%, #f6f7f9 100%); }
+        #desk-percent { font-weight: 800; letter-spacing: -0.03em; }
+        #user-bar button:hover { background: #f2f4f6; color: var(--ink); }
+        @media (min-width: 1024px) {
+            #user-bar { background: var(--surface); }
+            #user-bar button.active,
+            #user-bar button.active:hover { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+        }
     </style>
 </head>
 <body>
@@ -557,39 +672,13 @@
         <button type="button" id="logout-btn">로그아웃</button>
     </div>
     <h1>할 일 목록</h1>
+    <div id="layout">
     <div class="card" id="desk-card" hidden>
         <canvas id="desk-canvas" aria-label="할 일 3D 보기: 떠 있는 메모는 남은 일, 오른쪽에 쌓인 메모는 끝낸 일" role="img"></canvas>
         <div id="desk-stats"><div id="desk-percent">0%</div><div id="desk-sub"></div></div>
         <span id="desk-hint">메모를 누르면 그 할 일로 이동해요</span>
     </div>
-    <div class="card">
-        <form id="todo-form">
-            <input type="text" id="title" placeholder="할 일 (예: 4L 회고 작성)" required>
-            <input type="text" id="description" placeholder="메모 (선택)">
-            <select id="priority">
-                <option value="normal">보통</option>
-                <option value="high">중요</option>
-            </select>
-            <input type="date" id="due-date">
-            <button type="submit">추가</button>
-        </form>
-        <p id="error" role="alert" hidden></p>
-        <p id="celebrate" hidden>오늘 할 일을 모두 완료했습니다.</p>
-        <p id="deadline-banner" role="alert" hidden></p>
-        <div id="filters">
-            <button data-filter="all" class="active">전체</button>
-            <button data-filter="active">진행중</button>
-            <button data-filter="completed">완료</button>
-            <input type="text" id="search" placeholder="검색">
-            <span id="count"></span>
-        </div>
-        <div id="csv-tools">
-            <button type="button" id="export-btn">CSV 내보내기</button>
-            <label id="import-label" for="import-input">CSV 가져오기</label>
-            <input type="file" id="import-input" accept=".csv,text/csv" hidden>
-        </div>
-        <ul id="todo-list"></ul>
-    </div>
+    <div id="col-side">
     <div class="card" id="calendar-card" hidden>
         <div id="calendar-header">
             <button type="button" id="cal-prev-btn">‹</button>
@@ -656,6 +745,38 @@
             <input type="password" id="new-password-confirm" placeholder="새 비밀번호 확인" inputmode="numeric" pattern="[0-9]*" required>
             <button type="submit">변경</button>
         </form>
+    </div>
+    </div>
+    <div id="col-main">
+    <div class="card">
+        <form id="todo-form">
+            <input type="text" id="title" placeholder="할 일 (예: 4L 회고 작성)" required>
+            <input type="text" id="description" placeholder="메모 (선택)">
+            <select id="priority">
+                <option value="normal">보통</option>
+                <option value="high">중요</option>
+            </select>
+            <input type="date" id="due-date">
+            <button type="submit">추가</button>
+        </form>
+        <p id="error" role="alert" hidden></p>
+        <p id="celebrate" hidden>오늘 할 일을 모두 완료했습니다.</p>
+        <p id="deadline-banner" role="alert" hidden></p>
+        <div id="filters">
+            <button data-filter="all" class="active">전체</button>
+            <button data-filter="active">진행중</button>
+            <button data-filter="completed">완료</button>
+            <input type="text" id="search" placeholder="검색">
+            <span id="count"></span>
+        </div>
+        <div id="csv-tools">
+            <button type="button" id="export-btn">CSV 내보내기</button>
+            <label id="import-label" for="import-input">CSV 가져오기</label>
+            <input type="file" id="import-input" accept=".csv,text/csv" hidden>
+        </div>
+        <ul id="todo-list"></ul>
+    </div>
+    </div>
     </div>
     <div id="undo-toast" hidden></div>
     <footer>
@@ -1391,11 +1512,19 @@
           ["stats-toggle-btn", "stats-card"],
           ["account-toggle-btn", "account-card"],
         ]) {
+          // 열려 있는 패널의 메뉴 버튼은 눌린 상태로 보여 준다 (닫기 버튼으로 닫혀도 따라감)
+          const syncActive = () => {
+            const open = !$(cardId).hidden;
+            $(btnId).classList.toggle("active", open);
+            $(btnId).setAttribute("aria-pressed", String(open));
+          };
+          new MutationObserver(syncActive).observe($(cardId), { attributes: true, attributeFilter: ["hidden"] });
+          syncActive();
           $(btnId).addEventListener("click", () => {
             requestAnimationFrame(() => {
               if ($(cardId).hidden) return;
               const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-              $(cardId).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+              $(cardId).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "nearest" });
             });
           });
         }
@@ -1422,8 +1551,8 @@
         const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
         const COLORS = {
-          ink: "#1e2620", muted: "#6b7262", rule: 0xc7d0be, done: 0x3f6b4a,
-          noteHigh: "#f6ddd5", noteNormal: "#fbf5df", noteDone: "#e3ead4", pin: 0x8c3229,
+          ink: "#191f28", muted: "#6b7684", rule: 0xdfe3e8, done: 0x3182f6,
+          noteHigh: "#ffe9e9", noteNormal: "#fff7dc", noteDone: "#e8f3ff", pin: 0xe5484d,
         };
         const MAX_ACTIVE = 6, MAX_DONE = 10;
 
@@ -1445,7 +1574,7 @@
           const camBase = new THREE.Vector3(0.25, 1.25, 5.9);
           const lookAt = new THREE.Vector3(0.25, 0.05, 0);
 
-          scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dccd, 2.2));
+          scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe3e8, 2.2));
           const sun = new THREE.DirectionalLight(0xffffff, 1.6);
           sun.position.set(-3, 6, 5);
           sun.castShadow = true;
@@ -1528,7 +1657,7 @@
           }
 
           const noteGeo = new THREE.BoxGeometry(1.08, 1.08, 0.025);
-          const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf2efe2, roughness: 1 });
+          const edgeMat = new THREE.MeshStandardMaterial({ color: 0xeef0f3, roughness: 1 });
           const pinGeo = new THREE.SphereGeometry(0.07, 20, 16);
           const pinMat = new THREE.MeshStandardMaterial({ color: COLORS.pin, roughness: 0.35 });
           const notes = new Map();   // todo.id -> { mesh, key, target, phase }
@@ -1647,7 +1776,7 @@
             renderer.setSize(w, h, false);
             camera.aspect = w / h;
             // 좁은 화면에서는 뒤로 물러나 양 끝(고리·완료 더미)이 잘리지 않게
-            camera.position.copy(camBase).multiplyScalar(Math.max(1, 2.75 / camera.aspect));
+            camera.position.copy(camBase).multiplyScalar(Math.max(1, 3.0 / camera.aspect));
             camera.updateProjectionMatrix();
           }
           new ResizeObserver(resize).observe(canvas);
@@ -1678,7 +1807,7 @@
             ring.rotation.y = reduceMotion ? 0.25 : 0.25 + Math.sin(t * 0.6) * 0.12;
             ring.rotation.x = -0.12;
 
-            const base = camBase.clone().multiplyScalar(Math.max(1, 2.75 / camera.aspect));
+            const base = camBase.clone().multiplyScalar(Math.max(1, 3.0 / camera.aspect));
             camera.position.lerp(base.add(tmpV.set(parallax.x * 0.9, -parallax.y * 0.5, 0)), 0.06);
             camera.lookAt(lookAt);
 
